@@ -2,15 +2,16 @@ package com.example.taskapi.service;
 
 import com.example.taskapi.dto.TaskRequest;
 import com.example.taskapi.dto.TaskResponse;
+import com.example.taskapi.exception.TaskNotFoundException;
 import com.example.taskapi.model.Task;
 import com.example.taskapi.repository.TaskRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@Transactional(readOnly = true)
 public class TaskService {
 
     private final TaskRepository taskRepository;
@@ -31,11 +32,13 @@ public class TaskService {
         return TaskResponse.from(task);
     }
 
+    @Transactional
     public TaskResponse create(TaskRequest request) {
         Task task = new Task(request.title(), request.description(), request.completed());
         return TaskResponse.from(taskRepository.save(task));
     }
 
+    @Transactional
     public TaskResponse update(Long id, TaskRequest request) {
         Task task = getTaskOrThrow(id);
         task.setTitle(request.title());
@@ -44,15 +47,14 @@ public class TaskService {
         return TaskResponse.from(taskRepository.save(task));
     }
 
+    @Transactional
     public void delete(Long id) {
-        if (!taskRepository.existsById(id)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found: " + id);
-        }
-        taskRepository.deleteById(id);
+        Task task = getTaskOrThrow(id);
+        taskRepository.delete(task);
     }
 
     private Task getTaskOrThrow(Long id) {
         return taskRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Task not found: " + id));
+                .orElseThrow(() -> new TaskNotFoundException(id));
     }
 }
